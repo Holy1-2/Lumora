@@ -12,6 +12,7 @@ PyMuPDF>=1.24             # PDF rendering and text extraction
 python-docx>=1.1          # DOCX reading
 openpyxl>=3.1             # XLSX reading
 mutagen>=1.47             # Audio tags, duration and embedded cover art
+imageio-ffmpeg>=0.5       # Bundled ffmpeg used to render video thumbnails
 
 # --- Optional development / packaging --------------------------------------
 # pytest>=8.0             # Test suite (python -m pytest)

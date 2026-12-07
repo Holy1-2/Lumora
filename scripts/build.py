@@ -35,8 +35,11 @@ HIDDEN_IMPORTS = (
     "docx",
     "openpyxl",
     "mutagen",
+    "imageio_ffmpeg",
     "PIL._tkinter_finder",
 )
+
+COLLECT_DATA = ("imageio_ffmpeg",)
 
 
 def _vendor_dlls() -> list[Path]:
@@ -88,6 +91,14 @@ def build(onefile: bool, clean: bool) -> int:
         command.extend(["--add-data", f"{VENDOR_MPV}{SEP}vendor/mpv"])
     for module in HIDDEN_IMPORTS:
         command.extend(["--hidden-import", module])
+    for module in COLLECT_DATA:
+        try:
+            __import__(module)
+        except Exception:
+            continue
+        # imageio-ffmpeg ships its ffmpeg executable as package data, which
+        # must live beside the module for get_ffmpeg_exe() to find it.
+        command.extend(["--collect-data", module])
     command.append(str(ROOT / "main.py"))
 
     print("Running:", " ".join(command))

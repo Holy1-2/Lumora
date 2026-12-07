@@ -179,5 +179,31 @@ def icon(name: str, color: str = "#F5F5F5", size: int = 18, stroke: float = 1.8)
     return result
 
 
+@lru_cache(maxsize=8)
+def logo_pixmap(size: int = 32) -> QPixmap:
+    """Render the Lumora wordmark badge from assets/lumora.svg."""
+    from app.paths import ASSETS_DIR
+
+    screen = QGuiApplication.primaryScreen()
+    ratio = max(1.0, float(screen.devicePixelRatio()) if screen else 1.0)
+    pixel_size = max(1, int(round(size * ratio)))
+    pixmap = QPixmap(pixel_size, pixel_size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    renderer = QSvgRenderer(str(ASSETS_DIR / "lumora.svg"))
+    if renderer.isValid():
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+        renderer.render(painter, QRectF(0, 0, pixel_size, pixel_size))
+        painter.end()
+    else:
+        fallback = _render("play", "#00D6A3", size, 1.8, True)
+        painter = QPainter(pixmap)
+        painter.drawPixmap(0, 0, fallback.scaled(pixel_size, pixel_size))
+        painter.end()
+    pixmap.setDevicePixelRatio(ratio)
+    return pixmap
+
+
 def clear_cache() -> None:
     _render.cache_clear()

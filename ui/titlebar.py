@@ -6,7 +6,7 @@ from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QWidget
 
 from app.constants import APP_NAME, APP_TAGLINE
-from app.icons import icon
+from app.icons import icon, logo_pixmap
 from ui.widgets import WindowButton
 
 
@@ -28,8 +28,9 @@ class TitleBar(QFrame):
         layout.setSpacing(8)
 
         self.dot = QLabel(self)
-        self.dot.setFixedSize(8, 8)
-        self.dot.setStyleSheet("background:#00D6A3;border-radius:4px;")
+        self.dot.setFixedSize(16, 16)
+        self.dot.setStyleSheet("background:transparent;border:none;")
+        self.dot.setPixmap(logo_pixmap(16))
         layout.addWidget(self.dot)
 
         self.title = QLabel(APP_NAME, self)

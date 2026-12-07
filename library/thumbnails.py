@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 
 THUMB_WIDTH = 640
 THUMB_HEIGHT = 360
+THUMB_VERSION = 2
 MEMORY_LIMIT = 420
 PAPER_BG = (13, 13, 13)
 ACCENT = (0, 214, 163)
@@ -62,7 +63,8 @@ class ThumbnailTask(QRunnable):
                     return
             generated = self._generate(path)
             self.output.parent.mkdir(parents=True, exist_ok=True)
-            if not generated.save(str(self.output), "JPG", quality=86):
+            generated.save(str(self.output), "JPEG", quality=86)
+            if not self.output.exists() or self.output.stat().st_size <= 0:
                 raise RuntimeError("Thumbnail could not be saved")
             if media_id:
                 try:
@@ -78,7 +80,7 @@ class ThumbnailTask(QRunnable):
             try:
                 fallback = _placeholder(self.media)
                 self.output.parent.mkdir(parents=True, exist_ok=True)
-                fallback.save(str(self.output), "JPG", quality=85)
+                fallback.save(str(self.output), "JPEG", quality=85)
                 image = QImage(str(self.output))
                 self.signals.ready.emit(media_id, path, image)
             except Exception:
@@ -391,7 +393,7 @@ class ThumbnailManager(QObject):
 
     @staticmethod
     def cache_path(media: dict) -> Path:
-        raw = f"{path_key(media.get('path',''))}|{media.get('mtime',0)}|{media.get('kind','')}".encode("utf-8")
+        raw = f"{THUMB_VERSION}|{path_key(media.get('path',''))}|{media.get('mtime',0)}|{media.get('kind','')}".encode("utf-8")
         digest = hashlib.sha1(raw).hexdigest()[:24]
         return thumbnails_dir() / f"{digest}.jpg"
 

@@ -243,6 +243,12 @@ def probe_media(path: str, timeout: float = 8.0) -> dict[str, Any]:
 
 
 def ffmpeg_binary() -> str | None:
+    """Locate an ffmpeg executable for video thumbnails.
+
+    Resolution order: PATH, Lumora's vendor folder, then the binary shipped by
+    the ``imageio-ffmpeg`` package.  That last fallback means video covers work
+    on a clean machine without a system-wide ffmpeg install.
+    """
     found = shutil.which("ffmpeg")
     if found:
         return found
@@ -250,4 +256,12 @@ def ffmpeg_binary() -> str | None:
     for candidate in (VENDOR_DIR / "ffmpeg" / "ffmpeg.exe", VENDOR_DIR / "ffmpeg.exe"):
         if candidate.exists():
             return str(candidate)
+    try:
+        import imageio_ffmpeg
+
+        bundled = imageio_ffmpeg.get_ffmpeg_exe()
+        if bundled and Path(bundled).exists():
+            return bundled
+    except Exception:
+        log.debug("imageio-ffmpeg is not available", exc_info=True)
     return None

@@ -37,10 +37,14 @@ your local files, rendered beautifully.
 - **Command palette** — `Ctrl+K` to jump to any page, media item or action.
 - **Layout profiles** — Cinema, Mini-Player, Library and Reading, plus custom
   profiles you can save and re-apply.
+- **Cinematic thumbnail cards** — videos and images render as full-bleed
+  posters with a dark gradient overlay, duration badges and hover affordances.
 - **Frameless shell** — custom titlebar, native Windows resize edges, a
   collapsible sidebar and three library view modes (grid / list / compact).
 - **Corruption-safe configuration** — validated, atomically written JSON with a
   timestamped backup whenever a corrupt file is recovered.
+- **Explorer integration** — register Lumora as a Windows handler, then open
+  any supported file straight from Explorer or the Open with menu.
 
 ---
 
@@ -51,6 +55,7 @@ your local files, rendered beautifully.
 | **Windows 10/11** | Primary target. The Qt shell also runs on Linux/macOS. |
 | **Python 3.11+** | Tested on 3.14.x. |
 | **libmpv** *(recommended)* | Native DLL for the premium playback path. See below. |
+| **imageio-ffmpeg** | Bundled ffmpeg used to render video thumbnails. Installed by `requirements.txt`. |
 | ~250 MB disk | Mostly Qt and the Python dependencies. |
 
 ---
@@ -151,7 +156,8 @@ All bindings are editable in **Settings → Shortcuts**.
 Lumora/
 ├── main.py                 # entry point (python main.py)
 ├── app/                    # bootstrap, config, database, theme, icons, paths
-│   ├── application.py      # logging, single-instance lock, lifecycle
+│   ├── application.py      # logging, single-instance socket, file hand-off
+│   ├── associations.py     # Windows Default Apps / Open with registration
 │   ├── config_manager.py   # validated, atomic JSON config + profiles
 │   ├── database.py         # SQLite library (media, history, playlists…)
 │   ├── theme.py            # OLED-black QSS theme + presets
@@ -162,8 +168,9 @@ Lumora/
 ├── services/               # auto-next, resume, playback history
 ├── ui/                     # shell, sidebar, topbar, pages, cards, palette
 │   └── pages/              # home, library, playlists, settings
-├── assets/                 # shaders, app icon
-├── scripts/                # install_mpv.py, build.py, make_icon.py
+├── assets/                 # lumora.svg brand mark, app icon, shaders
+├── scripts/                # install_mpv.py, build.py, make_icon.py,
+│                           # register_file_associations.py
 ├── tests/                  # pytest suite
 └── vendor/mpv/             # libmpv-2.dll lives here (git-ignored)
 ```
@@ -196,19 +203,88 @@ python -m pytest
 
 ---
 
-## Packaging
+## Build a Windows `.exe`
 
-Generate the app icon (already committed) and build a distributable:
+Lumora uses PyInstaller. The default **one-folder** build starts faster and is
+the most reliable option because Qt and ffmpeg stay as plain files beside the
+executable. A single-file build is available too, but it unpacks to a temporary
+folder on every launch.
 
 ```bat
+REM 1. Install the runtime + packaging tools
+python -m pip install -r requirements.txt
 python -m pip install pyinstaller
-python scripts\build.py            REM one-folder build in dist\Lumora
-python scripts\build.py --onefile  REM single dist\Lumora.exe
-python scripts\build.py --clean    REM remove previous output first
+
+REM 2. Optional: bundle libmpv for the premium playback engine
+python scripts\install_mpv.py
+
+REM 3. Build
+python scripts\build.py            REM dist\Lumora\Lumora.exe + supporting files
+REM or
+python scripts\build.py --onefile  REM dist\Lumora.exe
+python scripts\build.py --clean    REM delete old build/dist first
 ```
 
-The build bundles `assets\` and any DLLs in `vendor\mpv\`, so playback works
-without a separate MPV install.
+What the build includes:
+
+- `assets\` (the SVG/ICO brand mark, shaders, icons)
+- `vendor\mpv\` DLLs, so libmpv works without a system install
+- `imageio-ffmpeg`, which renders video thumbnails even when `ffmpeg` is not on
+  `PATH`
+- the app icon embedded in `Lumora.exe`
+
+The finished app is `dist\Lumora\Lumora.exe` (one-folder) or `dist\Lumora.exe`
+(single file). Copy the whole `dist\Lumora` folder to distribute the one-folder
+build; do not move the `.exe` out on its own.
+
+Regenerate the icon after editing `assets\lumora.svg`:
+
+```bat
+python scripts\make_icon.py
+```
+
+---
+
+## Make Lumora the default app
+
+Windows 10/11 does not let an app silently make itself the default handler — the
+user must confirm it. Lumora registers all of its supported types and then opens
+the correct Settings page for you.
+
+**From the app:** **Settings → Windows integration → Set as default app…**
+This registers Lumora for video, audio, image and document extensions, then
+opens **Default Apps** focused on Lumora. Choose Lumora and confirm the types
+you want.
+
+**From a terminal:**
+
+```bat
+REM Register the packaged build (or Python + main.py when no build exists)
+python scripts\register_file_associations.py
+
+REM Point the association at a specific executable
+python scripts\register_file_associations.py --exe dist\Lumora\Lumora.exe
+
+REM Register only, without opening Settings
+python scripts\register_file_associations.py --no-open-settings
+
+REM Remove Lumora's association keys again
+python scripts\register_file_associations.py --uninstall
+```
+
+The script writes only per-user keys under `HKEY_CURRENT_USER`, so no
+administrator rights are needed. It adds Lumora to the Explorer **Open with**
+menu and to **Settings → Apps → Default apps**; Windows still owns the final
+`UserChoice` confirmation.
+
+Once confirmed, double-clicking a supported file launches Lumora. If Lumora is
+already open, the file is handed to the existing window instead of opening a
+second copy. You can also select several files in Explorer, choose **Open with →
+Lumora**, and they become the playback queue.
+
+Supported extensions are defined once in `app/constants.py`
+(`VIDEO_EXTS`, `AUDIO_EXTS`, `IMAGE_EXTS`, `DOCUMENT_EXTS`); the registration
+script and Settings page both read that list.
 
 ---
 
@@ -216,7 +292,8 @@ without a separate MPV install.
 
 | Symptom | Fix |
 | --- | --- |
-| Video is black / no audio | Install libmpv (`scripts\install_mpv.py`) or check **Settings → Playback**. |
+| Video plays audio but stays black | Update to the current build (the Qt fallback now paints QVideoSink frames). If it persists, install libmpv (`scripts\install_mpv.py`) or try a different codec. |
+| No video thumbnails | `imageio-ffmpeg` is installed by `requirements.txt`; reinstall it or put `ffmpeg.exe` on `PATH`. |
 | `mpv` import error in logs | The DLL is missing; the Qt fallback is active. Run the installer. |
 | A file won't play | Check the codec; MPV handles far more formats than Qt Multimedia. |
 | App won't start twice | Lumora is single-instance. Close the other window or set `LUMORA_ALLOW_MULTI=1`. |

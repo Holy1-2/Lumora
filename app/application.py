@@ -8,7 +8,8 @@ import os
 import sys
 from typing import Any
 
-from PySide6.QtCore import QLockFile
+from PySide6.QtCore import QLockFile, QTimer
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from app.constants import APP_NAME, APP_VERSION
@@ -16,12 +17,94 @@ from app.config_manager import ConfigManager
 from app.database import Database
 from app.paths import data_dir, ensure_all, log_dir
 from app.theme import apply_theme
+from app.utils import kind_for_path
 from library.media_manager import MediaManager
 from ui.main_window import MainWindow
 
 log = logging.getLogger(__name__)
 
 _runtime: dict[str, Any] = {}
+SERVER_NAME = "Lumora.SingleInstance"
+
+
+def _startup_files(argv: list[str] | None = None) -> list[str]:
+    """Existing file paths passed on the command line / by Explorer."""
+    arguments = list(argv if argv is not None else sys.argv)
+    files: list[str] = []
+    for raw in arguments[1:]:
+        value = raw.strip().strip('"')
+        if not value or value.startswith("-"):
+            continue
+        path = os.path.abspath(os.path.expanduser(value))
+        if os.path.isfile(path):
+            files.append(path)
+    return files
+
+
+def _open_paths(window: MainWindow, paths: list[str]) -> None:
+    if not paths:
+        return
+    try:
+        if len(paths) == 1:
+            window.open_media(paths[0])
+            return
+        rows = [
+            {"path": path, "kind": kind_for_path(path) or "video"} for path in paths
+        ]
+        playable = [row for row in rows if row["kind"] in {"video", "audio"}]
+        if playable:
+            window.open_queue(playable, 0)
+        else:
+            window.open_media(paths[0])
+    except Exception:
+        log.exception("Could not open startup media")
+
+
+def _notify_running_instance(paths: list[str]) -> bool:
+    """Hand files to the already-running window through a local socket."""
+    socket = QLocalSocket()
+    socket.connectToServer(SERVER_NAME)
+    if not socket.waitForConnected(500):
+        return False
+    socket.write("\n".join(paths).encode("utf-8"))
+    socket.flush()
+    socket.waitForBytesWritten(500)
+    socket.disconnectFromServer()
+    return True
+
+
+def _start_file_server(window: MainWindow) -> QLocalServer | None:
+    server = QLocalServer()
+    QLocalServer.removeServer(SERVER_NAME)
+    if not server.listen(SERVER_NAME):
+        log.warning("Could not start single-instance server: %s", server.errorString())
+        return None
+
+    def receive() -> None:
+        while server.hasPendingConnections():
+            connection = server.nextPendingConnection()
+            if connection is None:
+                continue
+            connection.waitForReadyRead(500)
+            payload = bytes(connection.readAll()).decode("utf-8", "replace")
+            connection.disconnectFromServer()
+            connection.deleteLater()
+            paths = []
+            for line in payload.splitlines():
+                value = line.strip()
+                if value and os.path.isfile(value):
+                    paths.append(value)
+            if paths:
+                if window.isMinimized():
+                    window.showNormal()
+                else:
+                    window.show()
+                window.raise_()
+                window.activateWindow()
+                _open_paths(window, paths)
+
+    server.newConnection.connect(receive)
+    return server
 
 
 def setup_logging(level: int = logging.INFO) -> None:
@@ -69,6 +152,7 @@ def _theme_args(config: ConfigManager) -> tuple[str, str, str, int, str]:
 
 
 def run(argv: list[str] | None = None) -> int:
+    startup_files = _startup_files(argv)
     setup_logging()
     log.info("Starting %s %s", APP_NAME, APP_VERSION)
 
@@ -82,6 +166,8 @@ def run(argv: list[str] | None = None) -> int:
 
     lock = _acquire_lock()
     if lock is None and os.environ.get("LUMORA_ALLOW_MULTI") != "1":
+        if startup_files and _notify_running_instance(startup_files):
+            return 0
         QMessageBox.information(
             None,
             APP_NAME,
@@ -107,6 +193,12 @@ def run(argv: list[str] | None = None) -> int:
     )
 
     def shutdown() -> None:
+        server_ref = _runtime.pop("server", None)
+        if server_ref is not None:
+            try:
+                server_ref.close()
+            except Exception:
+                log.debug("Single-instance server close failed", exc_info=True)
         window = _runtime.pop("window", None)
         if window is not None:
             try:
@@ -137,6 +229,13 @@ def run(argv: list[str] | None = None) -> int:
 
     window.show()
     window.start()
+
+    if lock is not None:
+        server = _start_file_server(window)
+        if server is not None:
+            _runtime["server"] = server
+    if startup_files:
+        QTimer.singleShot(0, lambda: _open_paths(window, startup_files))
 
     try:
         code = app.exec()

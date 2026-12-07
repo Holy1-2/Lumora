@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app import associations
 from app.constants import (
     DEFAULT_SHORTCUTS,
     SHORTCUT_LABELS,
@@ -183,6 +184,7 @@ class SettingsPage(QWidget):
         self._build_subtitles()
         self._build_library()
         self._build_shortcuts()
+        self._build_integration()
         self._build_about()
         self.layout_.addStretch(1)
 
@@ -421,6 +423,69 @@ class SettingsPage(QWidget):
         reset.clicked.connect(self._reset_shortcuts)
         layout.addWidget(reset, 0, Qt.AlignmentFlag.AlignLeft)
         self.layout_.addWidget(frame)
+
+    def _build_integration(self) -> None:
+        frame, layout = _section(
+            self.content,
+            "Windows integration",
+            "Open videos, music, images and documents with Lumora from Explorer. "
+            "Windows requires you to confirm the default in Settings.",
+        )
+        self._assoc_status = QLabel("", frame)
+        self._assoc_status.setWordWrap(True)
+        self._assoc_status.setStyleSheet("color:#8A8A8A;font-size:11px;")
+        layout.addWidget(self._assoc_status)
+        buttons = QHBoxLayout()
+        default_button = QPushButton("Set as default app…", frame)
+        default_button.setObjectName("Primary")
+        default_button.setFixedHeight(30)
+        default_button.clicked.connect(self._register_associations)
+        buttons.addWidget(default_button)
+        open_button = QPushButton("Open Default Apps", frame)
+        open_button.setObjectName("Secondary")
+        open_button.setFixedHeight(30)
+        open_button.clicked.connect(self._open_default_apps)
+        buttons.addWidget(open_button)
+        buttons.addStretch(1)
+        layout.addLayout(buttons)
+        self._refresh_association_status()
+        self.layout_.addWidget(frame)
+
+    def _refresh_association_status(self) -> None:
+        if not hasattr(self, "_assoc_status"):
+            return
+        if associations.is_registered():
+            text = (
+                "Lumora is listed in Default Apps and the Open with menu for "
+                f"{len(associations.supported_extensions())} file types."
+            )
+        else:
+            text = (
+                "Lumora is not registered yet. Choose Set as default app… to add it "
+                f"for {len(associations.supported_extensions())} file types."
+            )
+        self._assoc_status.setText(text)
+
+    def _register_associations(self) -> None:
+        try:
+            associations.register()
+        except Exception as exc:  # noqa: BLE001 - report through the UI
+            log.exception("Could not register file associations")
+            Toast.show_message(self, f"Could not register file associations: {exc}", "alert-circle", 5200)
+            return
+        self._refresh_association_status()
+        Toast.show_message(
+            self,
+            "Lumora added to Default Apps. Pick Lumora and confirm the file types.",
+            "check-circle",
+            5200,
+        )
+        associations.open_default_apps_settings()
+
+    def _open_default_apps(self) -> None:
+        if not associations.open_default_apps_settings():
+            Toast.show_message(self, "Could not open Windows Default Apps.", "alert-circle")
+        self._refresh_association_status()
 
     def _build_about(self) -> None:
         frame, layout = _section(self.content, "About Lumora", "A quieter way to watch, listen and read.")

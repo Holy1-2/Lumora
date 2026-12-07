@@ -8,6 +8,7 @@ from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QFontMetrics,
+    QLinearGradient,
     QPainter,
     QPainterPath,
     QPen,
@@ -109,6 +110,11 @@ class MediaDelegate(QStyledItemDelegate):
         return QColor("#0A0A0A")
 
     def _paint_grid(self, painter: QPainter, rect: QRectF, media: dict, selected: bool, hovered: bool) -> None:
+        kind = str(media.get("kind") or kind_for_path(media.get("path", "")) or "")
+        if kind in {"video", "image"}:
+            self._paint_poster(painter, rect, media, selected, hovered)
+            return
+
         radius = 12.0
         painter.setPen(QPen(QColor("#00D6A3") if selected else QColor("#1A1A1A"), 1.2 if selected else 1.0))
         painter.setBrush(self._card_bg(selected, hovered))
@@ -145,6 +151,151 @@ class MediaDelegate(QStyledItemDelegate):
                 QPoint(int(rect.right() - 22), int(rect.bottom() - 25)),
                 heart,
             )
+
+    def _paint_poster(self, painter: QPainter, rect: QRectF, media: dict, selected: bool, hovered: bool) -> None:
+        """Full-bleed cover card used for video and image libraries.
+
+        The thumbnail fills the whole card and a vertical gradient keeps the
+        title and metadata readable over bright artwork.
+        """
+        radius = 12.0
+        path = str(media.get("path") or "")
+        kind = str(media.get("kind") or kind_for_path(path) or "video")
+        color = QColor(KIND_COLORS.get(kind, "#00D6A3"))
+
+        painter.save()
+        clip = QPainterPath()
+        clip.addRoundedRect(rect, radius, radius)
+        painter.setClipPath(clip)
+        painter.fillRect(rect, QColor("#0B0B0B"))
+
+        thumb = self.thumb(path) or self.view.thumbnail(path)
+        if thumb is not None and not thumb.isNull():
+            scaled = thumb.scaled(
+                rect.size().toSize(),
+                Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            source = QRect(
+                max(0, (scaled.width() - int(rect.width())) // 2),
+                max(0, (scaled.height() - int(rect.height())) // 2),
+                min(scaled.width(), int(rect.width())),
+                min(scaled.height(), int(rect.height())),
+            )
+            painter.drawPixmap(rect.toRect(), scaled, source)
+        else:
+            tint = QColor(color)
+            tint.setAlpha(22)
+            painter.fillRect(rect, tint)
+            badge = icon_pixmap(media_type_icon(kind), color.name(), 30)
+            painter.drawPixmap(
+                QPoint(
+                    int(rect.center().x() - badge.width() / 2),
+                    int(rect.center().y() - badge.height() / 2),
+                ),
+                badge,
+            )
+        painter.restore()
+
+        # Dark overlay: transparent at the top, near-black under the text.
+        painter.save()
+        painter.setClipPath(clip)
+        gradient = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        gradient.setColorAt(0.0, QColor(0, 0, 0, 0))
+        gradient.setColorAt(0.42, QColor(0, 0, 0, 26))
+        gradient.setColorAt(0.72, QColor(0, 0, 0, 154))
+        gradient.setColorAt(1.0, QColor(0, 0, 0, 234))
+        painter.fillRect(rect, gradient)
+        if hovered and not selected:
+            painter.fillRect(rect, QColor(255, 255, 255, 8))
+        painter.restore()
+
+        painter.save()
+        painter.setClipPath(clip)
+
+        duration = float(media.get("duration") or 0.0)
+        if duration > 0:
+            text = format_duration(duration)
+            label_font = font(9, 600)
+            metrics = QFontMetrics(label_font)
+            width = metrics.horizontalAdvance(text)
+            pill = QRectF(rect.right() - width - 22, rect.y() + 10, width + 12, 20)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(0, 0, 0, 170))
+            painter.drawRoundedRect(pill, 6, 6)
+            painter.setPen(QColor("#F2F2F2"))
+            painter.setFont(label_font)
+            painter.drawText(pill, int(Qt.AlignmentFlag.AlignCenter), text)
+
+        if media.get("favorite"):
+            heart = icon_pixmap("heart", "#00D6A3", 13)
+            painter.drawPixmap(QPoint(int(rect.x() + 12), int(rect.y() + 13)), heart)
+
+        if hovered:
+            glyph = "play" if kind == "video" else "expand"
+            side = 44.0
+            circle = QRectF(
+                rect.center().x() - side / 2,
+                rect.center().y() - side / 2 - 6,
+                side,
+                side,
+            )
+            painter.setPen(QPen(QColor(255, 255, 255, 42), 1.0))
+            painter.setBrush(QColor(0, 0, 0, 150))
+            painter.drawEllipse(circle)
+            glyph_pix = icon_pixmap(glyph, "#FFFFFF", 18)
+            painter.drawPixmap(
+                QPoint(
+                    int(circle.center().x() - glyph_pix.width() / 2),
+                    int(circle.center().y() - glyph_pix.height() / 2),
+                ),
+                glyph_pix,
+            )
+
+        title = str(media.get("title") or media.get("name") or "Untitled")
+        title_font = font(12, 600)
+        title_rect = QRectF(rect.x() + 14, rect.bottom() - 50, rect.width() - 28, 19)
+        painter.setFont(title_font)
+        painter.setPen(QColor("#F7F7F7"))
+        title_metrics = QFontMetrics(title_font)
+        painter.drawText(
+            title_rect,
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            title_metrics.elidedText(title, Qt.TextElideMode.ElideRight, int(title_rect.width())),
+        )
+
+        sub = self._subtitle(media)
+        sub_font = font(10, 400)
+        sub_rect = QRectF(rect.x() + 14, rect.bottom() - 28, rect.width() - 28, 15)
+        painter.setFont(sub_font)
+        painter.setPen(QColor(196, 196, 196, 220))
+        sub_metrics = QFontMetrics(sub_font)
+        painter.drawText(
+            sub_rect,
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            sub_metrics.elidedText(sub, Qt.TextElideMode.ElideRight, int(sub_rect.width())),
+        )
+
+        duration_total = float(media.get("duration") or 0.0)
+        resume = float(media.get("resume_position") or 0.0)
+        if duration_total > 0 and 0.01 < resume / duration_total < 0.98:
+            ratio = max(0.0, min(1.0, resume / duration_total))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#00D6A3"))
+            painter.drawRect(QRectF(rect.x(), rect.bottom() - 3, rect.width() * ratio, 3))
+
+        painter.restore()
+
+        painter.save()
+        painter.setPen(
+            QPen(
+                QColor("#00D6A3") if selected else QColor(255, 255, 255, 26),
+                1.5 if selected else 1.0,
+            )
+        )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(rect, radius, radius)
+        painter.restore()
 
     def _paint_row(self, painter: QPainter, rect: QRectF, media: dict, selected: bool, hovered: bool, compact: bool) -> None:
         radius = 9.0

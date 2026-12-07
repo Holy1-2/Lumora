@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Lumora">
+  <defs>
+    <linearGradient id="lumora-tile" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#18EDBC"/>
+      <stop offset="0.55" stop-color="#00D6A3"/>
+      <stop offset="1" stop-color="#00AE86"/>
+    </linearGradient>
+    <linearGradient id="lumora-ink" x1="20" y1="16" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#04110D"/>
+      <stop offset="1" stop-color="#00150F"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#lumora-tile)"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.5"/>
+  <path d="M20 17h12v18h14v12H20z" fill="url(#lumora-ink)"/>
+  <path d="M36 17l10 9-10 9z" fill="url(#lumora-ink)"/>
+</svg>

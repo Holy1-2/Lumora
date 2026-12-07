@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.icons import icon
+from app.icons import icon, logo_pixmap
 from app.utils import format_size
 from ui.widgets import HLine, IconButton, add_menu_action, make_menu
 
@@ -147,10 +147,9 @@ class Sidebar(QFrame):
         self.logo = QLabel(self)
         self.logo.setFixedSize(32, 32)
         self.logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.logo.setStyleSheet(
-            "background:#00D6A3;border-radius:9px;color:#001912;font-size:17px;font-weight:800;"
-        )
-        self.logo.setText("L")
+        self.logo.setStyleSheet("background:transparent;border:none;")
+        self.logo.setPixmap(logo_pixmap(32))
+        self.logo.setToolTip("Lumora")
         brand.addWidget(self.logo)
         self.brand_label = QLabel("Lumora", self)
         self.brand_label.setStyleSheet("color:#F2F2F2;font-size:16px;font-weight:700;letter-spacing:-0.3px;")
