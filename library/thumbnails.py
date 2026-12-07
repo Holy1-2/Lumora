@@ -247,7 +247,7 @@ def _folder_cover(path: str):
 
 
 def _album_card(cover):
-    from PIL import Image, ImageFilter, ImageDraw
+    from PIL import ImageDraw
     background = ImageOps_fit_blur(cover)
     draw = ImageDraw.Draw(background)
     size = 236

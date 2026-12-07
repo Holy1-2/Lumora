@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtCore import QEasingCurve, Property, QPropertyAnimation, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtCore import QEasingCurve, Property, QPropertyAnimation, Qt, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
     QColorDialog,
@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSlider,
-    QSpinBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -28,12 +27,11 @@ from PySide6.QtWidgets import (
 
 from app.constants import (
     COLOR_PRESETS,
-    EQ_PRESETS,
     SUBTITLE_ENCODINGS,
     VIDEO_ASPECTS,
     VIDEO_EFFECTS,
 )
-from app.icons import icon, pixmap
+from app.icons import icon
 from player.engine import PlaybackEngine
 from player.equalizer import EqualizerWidget
 from ui.widgets import IconButton, SegmentedControl, ToggleSwitch

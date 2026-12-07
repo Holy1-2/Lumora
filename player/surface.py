@@ -7,6 +7,7 @@ subtitle overlay and letterboxing.
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
 
@@ -24,7 +25,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from app.theme import with_alpha
+log = logging.getLogger(__name__)
 
 
 class VideoSurface(QWidget):
@@ -104,16 +105,21 @@ class VideoSurface(QWidget):
         try:
             if frame is None or not frame.isValid():
                 return
-            size = frame.surfaceFormat().size()
+            # Convert first: hardware-backed frames only expose their size via
+            # the mapped image, and QVideoFrameFormat uses frameSize(), not
+            # size().  Asking for the wrong attribute used to abort here
+            # silently, which left the stage black while audio kept playing.
+            image = frame.toImage()
+            if image is None or image.isNull():
+                return
+            size = image.size()
             if size != self._frame_size and size.isValid():
                 self._frame_size = size
                 self.frame_size_changed.emit(size.width(), size.height())
-            image = frame.toImage()
-            if not image.isNull():
-                self._frame = image
-                self.update()
+            self._frame = image
+            self.update()
         except Exception:
-            pass
+            log.debug("Could not paint video frame", exc_info=True)
 
     # --------------------------------------------------------------- styling
     def set_aspect_mode(self, aspect: str) -> None:

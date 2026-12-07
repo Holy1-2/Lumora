@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import math
 from typing import Callable, Iterable
 
 from PySide6.QtCore import (
     QEasingCurve,
     QEvent,
-    QPoint,
     QPropertyAnimation,
-    QRect,
     QRectF,
     QSize,
     Qt,
@@ -20,15 +17,10 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor,
-    QFont,
     QFontMetrics,
-    QGuiApplication,
-    QIcon,
     QMouseEvent,
     QPainter,
-    QPainterPath,
     QPen,
-    QPixmap,
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -42,14 +34,13 @@ from PySide6.QtWidgets import (
     QMenu,
     QPushButton,
     QSizePolicy,
-    QSlider,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from app.icons import icon, pixmap
-from app.theme import font, with_alpha
+from app.theme import font
 
 
 def accent_color() -> QColor:

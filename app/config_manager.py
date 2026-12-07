@@ -9,12 +9,11 @@ import os
 import re
 import time
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from app.constants import (
-    COLOR_PRESETS,
     DEFAULT_SHORTCUTS,
     SUBTITLE_ENCODINGS,
     THEME_PRESETS,

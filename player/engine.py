@@ -20,7 +20,7 @@ from typing import Any
 from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 
 from app.constants import DEFAULT_SHORTCUTS, VIDEO_EFFECTS
-from app.paths import MPV_DIR, SHADERS_DIR
+from app.paths import BUNDLE_ROOT, MPV_DIR, SHADERS_DIR
 
 log = logging.getLogger(__name__)
 
@@ -32,7 +32,7 @@ MPV_DLL_NAMES = ("mpv-2.dll", "libmpv-2.dll", "mpv-1.dll")
 
 
 def _candidate_mpv_dirs() -> list[Path]:
-    dirs: list[Path] = [MPV_DIR]
+    dirs: list[Path] = [MPV_DIR, BUNDLE_ROOT / "vendor" / "mpv"]
     env = os.environ.get("LUMORA_MPV_DIR", "")
     if env:
         dirs.append(Path(env).expanduser())
@@ -1451,9 +1451,9 @@ class UnavailableEngine(PlaybackEngine):
 
 def _qt_available() -> bool:
     try:
-        from PySide6.QtMultimedia import QMediaPlayer  # noqa: F401
+        from PySide6.QtMultimedia import QMediaPlayer
 
-        return True
+        return QMediaPlayer is not None
     except Exception:
         return False
 

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import (
     QComboBox,
     QGridLayout,
@@ -17,7 +16,6 @@ from PySide6.QtWidgets import (
 
 from app.constants import EQ_FREQUENCIES, EQ_FREQUENCY_LABELS, EQ_PRESETS
 from app.icons import pixmap
-from app.theme import font
 from ui.widgets import ToggleSwitch
 
 
@@ -279,7 +277,7 @@ class EqualizerWidget(QWidget):
     def _on_band(self, _frequency: int, _gain: float) -> None:
         if self._updating:
             return
-        self._bands = [band.gain() for band in self.bands]
+        self._bands = [band.gain() for band in self.band_widgets]
         self._preset = _matching_preset(self._bands)
         self.preset_combo.blockSignals(True)
         if self.preset_combo.findText(self._preset) < 0 and self._preset == "Custom":

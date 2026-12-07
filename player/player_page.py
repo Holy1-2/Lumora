@@ -15,12 +15,10 @@ import random
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from PySide6.QtCore import QEvent, QPoint, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QCursor,
-    QFont,
-    QFontMetrics,
     QKeySequence,
     QPainter,
     QPen,
@@ -44,12 +42,10 @@ from PySide6.QtWidgets import (
 
 from app.constants import (
     AUDIO_EXTS,
-    DOCUMENT_EXTS,
-    IMAGE_EXTS,
     KIND_LABELS,
     VIDEO_EXTS,
 )
-from app.icons import icon, pixmap
+from app.icons import pixmap
 from app.paths import screenshots_dir
 from app.utils import (
     clean_title,
@@ -74,7 +70,7 @@ from player.engine import (
 )
 from player.equalizer import build_filter_string
 from player.settings_drawer import SettingsDrawer
-from player.subtitle_manager import SubtitleFile, SubtitleManager
+from player.subtitle_manager import SubtitleManager
 from player.surface import VideoSurface
 from services.playback_history import PlaybackHistoryService, PlaybackSession
 from services.auto_next import episode_display_name, find_next_episode

@@ -1,0 +1,19 @@
+# Lumora runtime dependencies (Windows, Python 3.11+)
+# Install with:  python -m pip install -r requirements.txt
+
+# --- Core UI ---------------------------------------------------------------
+PySide6>=6.6,<7            # Qt 6 bindings (widgets, svg, multimedia)
+PySide6-Essentials>=6.6    # Pulls the essentials split used by some wheels
+
+# --- Media & documents -----------------------------------------------------
+python-mpv>=1.0           # libmpv bindings (needs libmpv-2.dll, see README)
+Pillow>=10.0              # Image decoding, thumbnails, artwork
+PyMuPDF>=1.24             # PDF rendering and text extraction
+python-docx>=1.1          # DOCX reading
+openpyxl>=3.1             # XLSX reading
+mutagen>=1.47             # Audio tags, duration and embedded cover art
+
+# --- Optional development / packaging --------------------------------------
+# pytest>=8.0             # Test suite (python -m pytest)
+# py7zr>=0.20             # Required by scripts/install_mpv.py
+# pyinstaller>=6.0        # Required by scripts/build.py

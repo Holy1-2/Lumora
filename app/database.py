@@ -683,13 +683,13 @@ class Database:
                 (int(playlist_id),),
             )
             position = int(cur.fetchone()["next"])
-            before = cur.total_changes
+            before = cur.connection.total_changes
             cur.execute(
                 "INSERT INTO playlist_items(playlist_id, media_id, position, added_at) "
                 "VALUES(?,?,?,?) ON CONFLICT(playlist_id, media_id) DO NOTHING",
                 (int(playlist_id), int(media_id), position, now),
             )
-            changed = cur.total_changes > before
+            changed = cur.connection.total_changes > before
             cur.execute("UPDATE playlists SET updated_at = ? WHERE id = ?", (now, int(playlist_id)))
         return changed
 
@@ -750,13 +750,13 @@ class Database:
 
     def add_to_collection(self, collection_id: int, media_id: int) -> bool:
         with self.cursor(write=True) as cur:
-            before = cur.total_changes
+            before = cur.connection.total_changes
             cur.execute(
                 "INSERT INTO collection_items(collection_id, media_id, added_at) VALUES(?,?,?) "
                 "ON CONFLICT(collection_id, media_id) DO NOTHING",
                 (int(collection_id), int(media_id), time.time()),
             )
-            return cur.total_changes > before
+            return cur.connection.total_changes > before
 
     def remove_from_collection(self, collection_id: int, media_id: int) -> None:
         with self.cursor(write=True) as cur:

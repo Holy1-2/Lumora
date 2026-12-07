@@ -473,7 +473,7 @@ QListWidget, QListView, QTreeView, QTableView {{
     color: {p.text};
     selection-background-color: transparent;
 }}
-QListView::item {{ border: none; }}
+QListView::item {{ border: none; min-height: {row_h}px; }}
 QHeaderView::section {{
     background: #0D0D0D;
     color: {p.text_muted};
@@ -548,6 +548,8 @@ QSplashScreen {{ background: {p.bg}; }}
 #NavItem {{
     background: transparent;
     border-radius: 7px;
+    min-height: {nav_h}px;
+    max-height: {nav_h}px;
 }}
 #NavItem:hover {{ background: {p.hover}; }}
 """
